@@ -25,6 +25,9 @@ class SubTask(BaseModel):
          description = "The atomic state tracking descriptor for this explicit step boundary."
     )
 
+    input_key: List[str] = Field(None, description="The Redis keys to fetch input data from.")
+    output_key: Optional[str] = Field(None, description="The Redis key to store output data into.")
+
 
 class CEOInitialPlanner(BaseModel):
     """
@@ -71,7 +74,7 @@ class AgentState(TypedDict):
     # 2. Sequential Task Checklist Variables
     subtasks_queue: List[dict]            # The compiled registry of SubTask models (stored as deserialized dict instances).
     current_task_index: int               # The stateful active array pointer index tracking the current step item.
-
+    
     # 3. Micro-Context Target Shifting Channels
     next_worker: str                      # The name string of the exact target graph node to execute next.
     current_task_assignment: str         # The filtered, explicit task instructions passed cleanly to the active worker.

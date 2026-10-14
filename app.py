@@ -1,17 +1,21 @@
 import os
 from typing import Literal
 from dotenv import load_dotenv
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.memory import MemorySaver
 from langchain_google_genai import ChatGoogleGenerativeAI
 from state import AgentState, CEOInitialPlanner, CEORouterAgent, SubTask
 from file_worker.worker import file_worker_function
 from system_worker.worker import system_worker_function
 from research_worker.worker import research_worker_function
 from writer_worker.worker import writer_worker_function
+from session_manager import SessionManager
 import asyncio
 
 load_dotenv()
+
+manager = SessionManager(db_path="jarvis_db",thread_id="jarvis_session_001")
+
 
 def ceo_router_node(state: AgentState) -> dict:
     """
@@ -35,7 +39,8 @@ def ceo_router_node(state: AgentState) -> dict:
             f"Analyze the user's objective and split it into an exact, ordered sequence of subtasks "
             f"using our target specialist worker network.\n\n"
             f"Worker Directory:\n"
-            f"- Scrapes web/academic sources, aggregates technical documentation, and extracts precise vulnerability specifications; prioritize accuracy and source citation..\n"
+            f"- system_worker: Executes arbitrary shell commands on parrot os,perform basic system functions like volume,brightness in parrot os via /bin/bash "
+            f"- research_worker: Scrapes web/academic sources, aggregates technical documentation, and extracts precise vulnerability specifications; prioritize accuracy and source citation..\n"
             f"- writer_worker: Content summarization, stylistic adaptation, creative writing, code generation, and code compilation check.\n"
             f"- file_worker: File system management, including opening, reading, creating, and deleting operations.\n\n"
             f"[USER INPUT TARGET]: {state['user_input']}"
@@ -106,7 +111,16 @@ def ceo_router_node(state: AgentState) -> dict:
 
 async def system_worker_node(state: AgentState) -> dict:
 
-    result = await system_worker_function(state["current_task_assignment"])
+    queue = state.get("subtasks_queue", [])
+    index = state.get("current_task_index", 0)
+    current_task = queue[index] if 0 <= index < len(queue) else {}
+    
+    # 2. Extract inputs
+    instruction = state["current_task_assignment"]
+    input_key = current_task.get("input_key") 
+    output_key = current_task.get("output_key")
+    
+    result = await system_worker_function(state["current_task_assignment"],input_key,output_key)
     return {
           "worker_output": result["worker_output"],
           "completed_milestones": state.get("completed_milestones", []) + [state["current_task_assignment"]]
@@ -116,7 +130,18 @@ async def system_worker_node(state: AgentState) -> dict:
     
 
 async  def research_worker_node(state: AgentState) -> dict:
-    result = await research_worker_function(state["current_task_assignment"])
+
+    queue = state.get("subtasks_queue", [])
+    index = state.get("current_task_index", 0)
+
+    current_task = queue[index] if 0 <= index < len(queue) else {}
+    
+    # 2. Extract inputs
+    instruction = state["current_task_assignment"]
+    input_key = current_task.get("input_key") 
+    output_key = current_task.get("output_key")
+    
+    result = await research_worker_function(state["current_task_assignment"],input_key,output_key)
 
     return {
           "worker_output": result["worker_output"],
@@ -125,7 +150,18 @@ async  def research_worker_node(state: AgentState) -> dict:
     
 
 async def writer_worker_node(state: AgentState) -> dict:
-    result = await writer_worker_function(state["current_task_assignment"])
+
+    queue = state.get("subtasks_queue", [])
+    index = state.get("current_task_index", 0)
+
+    current_task = queue[index] if 0 <= index < len(queue) else {}
+    
+    # 2. Extract inputs
+    instruction = state["current_task_assignment"]
+    input_key = current_task.get("input_key") 
+    output_key = current_task.get("output_key")
+    
+    result = await writer_worker_function(state["current_task_assignment"],input_key,output_key)
 
     return {
           "worker_output": result["worker_output"],
@@ -133,7 +169,18 @@ async def writer_worker_node(state: AgentState) -> dict:
     }
 
 async def file_worker_node(state: AgentState) -> dict:
-    result = await file_worker_function(state["current_task_assignment"])
+
+    queue = state.get("subtasks_queue", [])
+    index = state.get("current_task_index", 0)
+
+    current_task = queue[index] if 0 <= index < len(queue) else {}
+    
+    # 2. Extract inputs
+    instruction = state["current_task_assignment"]
+    input_key = current_task.get("input_key") 
+    output_key = current_task.get("output_key")
+    
+    result = await file_worker_function(state["current_task_assignment"],input_key,output_key)
 
     return {
           "worker_output": result["worker_output"],
@@ -182,13 +229,17 @@ workflow.add_edge("system_worker","ceo_router")
 workflow.add_edge("file_worker", "ceo_router")
 
 
-
-memory_db = MemorySaver()
-jarvis_runtime = workflow.compile(checkpointer=memory_db)
+jarvis_runtime = workflow.compile(checkpointer=manager.checkpointer)
 
 
 async def main():
-    # Define your human goal
+
+    await manager.setup()
+    jarvis_runtime = workflow.compile(checkpointer=manager.checkpointer)
+
+    config = manager.start_session()
+
+    
     initial_input = input("\n🤖 JARVIS > Enter your command: ").strip()
     
     # Initialize the state
@@ -209,7 +260,14 @@ async def main():
     
     print("\n✅ Execution Finished.")
     print(f"Final Milestones: {result.get('completed_milestones', [])}")
-
+     
+    state = result
+    queue = state.get("subtasks_queue", [])
+    print(f"\n--- Current Subtask Queue ({len(queue)} items) ---")
+    for i, task in enumerate(queue):
+        print(f"\n--- Subtask {i} ---")
+        print(task)
+    await manager.end_session(tier="Light")
 # Run the async main
 if __name__ == "__main__":
     asyncio.run(main())

@@ -35,7 +35,7 @@ def content_summarizer(text_content: str) -> str:
 
     chunk_size = 3000
     chunks = [text_content[i:i+chunk_size] for i in range(0,len(text_content),chunk_size)]
-
+    
     summary = ""
 
     for chunk in chunks:

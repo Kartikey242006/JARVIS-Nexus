@@ -7,11 +7,13 @@ from langchain.agents import create_agent
 from langchain_core.messages import HumanMessage
 import re
 import json
-from memory_handler.memory_functions import add_artifact
+# from memory_handler.memory_functions import add_artifact
+from memory_handler.memory_functions import write_data
+from typing import Union,List
 
 load_dotenv()
 
-async def writer_worker_function(user_prompt: str):
+async def writer_worker_function(user_prompt: str,input_key: Union[List,str],output_key: str):
 
     
     current_env = os.environ.copy()
@@ -62,7 +64,9 @@ async def writer_worker_function(user_prompt: str):
     json_string = final_text[0]['text']
     match = re.search(r'\{.*\}', json_string, re.DOTALL)
     data = json.loads(match.group(0))
-    add_artifact(data["key"],data["output"])
+    # add_artifact(data["key"],data["output"])
+    write_data(data["output"],output_key)
+
 
     
     

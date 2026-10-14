@@ -6,13 +6,15 @@ from langchain.agents import create_agent
 from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 import json
-from memory_handler.memory_functions import add_artifact
+# from memory_handler.memory_functions import add_artifact
 import re
+from typing import Union,List
+from memory_handler.memory_functions import write_data
 
 
 load_dotenv()
 
-async def research_worker_function(task: str) -> dict:
+async def research_worker_function(task: str,input_key: Union[List,str],output_key: str) -> dict:
 
     current_env = os.environ.copy()
     research_ops_path = "research_worker/web_server.py"
@@ -61,7 +63,8 @@ async def research_worker_function(task: str) -> dict:
     json_string = final_text[0]['text']
     match = re.search(r'\{.*\}', json_string, re.DOTALL)
     data = json.loads(match.group(0))
-    add_artifact(data["key"],data["output"])
+    # add_artifact(data["key"],data["output"])
+    write_data(data["output"],output_key)
     
 
    

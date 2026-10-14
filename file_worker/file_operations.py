@@ -6,6 +6,7 @@ from mcp.server.fastmcp import FastMCP
 import numpy as np
 import ollama
 import subprocess
+from hitl import human_approval
 
 
 mcp = FastMCP("JARVIS-FILE-OPERATIONS")
@@ -183,6 +184,7 @@ def open_file(filename: str) -> str:
 
 if __name__ == "__main__":
     mcp.run()
+    
 
 
 
